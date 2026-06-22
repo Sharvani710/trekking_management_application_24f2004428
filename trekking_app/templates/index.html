@@ -1,0 +1,25 @@
+{% extends "base.html" %}
+
+{% block title %}Home{% endblock %}
+
+{% block content %}
+<div class="row justify-content-center my-5">
+    <div class="col-md-8 text-center bg-white p-5 rounded shadow-sm">
+        <h1 class="display-4 mb-4">🏔️ Welcome to TrekManager</h1>
+        <p class="lead text-muted">
+            The complete solution for managing, booking, and conducting trekking expeditions.
+        </p>
+        <hr class="my-4">
+        {% if current_user.is_authenticated %}
+            <p>You are logged in as <strong>{{ current_user.username }}</strong>.</p>
+            <a href="{{ url_for('index') }}" class="btn btn-primary btn-lg">Go to Dashboard</a>
+        {% else %}
+            <p>Please register or sign in to start browsing treks.</p>
+            <div class="d-flex justify-content-center gap-3">
+                <a href="{{ url_for('login') }}" class="btn btn-outline-primary btn-lg px-4">Sign In</a>
+                <a href="{{ url_for('register') }}" class="btn btn-primary btn-lg px-4">Register</a>
+            </div>
+        {% endif %}
+    </div>
+</div>
+{% endblock %}

@@ -1,0 +1,46 @@
+{% extends "base.html" %}
+
+{% block title %}Sign In{% endblock %}
+
+{% block content %}
+<div class="row justify-content-center my-5">
+    <div class="col-md-5">
+        <div class="card shadow-sm border-0">
+            <div class="card-header bg-dark text-white text-center py-4 rounded-top">
+                <h3 class="mb-0 fw-bold">🏔️ TrekManager Login</h3>
+                <small class="text-white-50">Manage and Book Your Next Trek</small>
+            </div>
+            <div class="card-body p-4 bg-white">
+                <form method="POST" action="{{ url_for('login') }}">
+                    <div class="mb-3">
+                        <label for="username" class="form-label">Username</label>
+                        <div class="input-group">
+                            <span class="input-group-text bg-light"><i class="fa-solid fa-user text-secondary"></i></span>
+                            <input type="text" class="form-control" id="username" name="username" placeholder="Enter username" required>
+                        </div>
+                    </div>
+                    
+                    <div class="mb-4">
+                        <label for="password" class="form-label">Password</label>
+                        <div class="input-group">
+                            <span class="input-group-text bg-light"><i class="fa-solid fa-lock text-secondary"></i></span>
+                            <input type="password" class="form-control" id="password" name="password" placeholder="Enter password" required>
+                        </div>
+                    </div>
+                    
+                    <button type="submit" class="btn btn-dark w-100 py-2 mb-3">
+                        <i class="fa-solid fa-sign-in-alt me-2"></i>Sign In
+                    </button>
+                </form>
+                
+                <hr>
+                
+                <div class="text-center">
+                    <p class="mb-0 text-muted">Don't have an account?</p>
+                    <a href="{{ url_for('register') }}" class="btn btn-link text-decoration-none">Create a Trekker or Staff Account</a>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

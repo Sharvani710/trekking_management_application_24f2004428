@@ -1,0 +1,29 @@
+{% extends "base.html" %}
+
+{% block title %}Approval Pending{% endblock %}
+
+{% block content %}
+<div class="row justify-content-center my-5">
+    <div class="col-md-6 text-center bg-white p-5 rounded shadow-sm border-top border-warning border-4">
+        <div class="mb-4">
+            <i class="fa-solid fa-clock-rotate-left fa-4x text-warning animate-pulse"></i>
+        </div>
+        <h2 class="mb-3 text-warning">Account Approval Pending</h2>
+        <p class="lead text-muted">
+            Hello, <strong>{{ current_user.full_name or current_user.username }}</strong>. Your staff registration has been received and is currently awaiting review by an administrator.
+        </p>
+        <p class="text-secondary small">
+            You will gain access to the staff dashboard once your profile is approved.
+        </p>
+        <hr class="my-4">
+        <div class="d-flex justify-content-center gap-3">
+            <a href="{{ url_for('index') }}" class="btn btn-primary px-4">
+                <i class="fa-solid fa-sync me-2"></i>Check Status
+            </a>
+            <a href="{{ url_for('logout') }}" class="btn btn-outline-danger px-4">
+                <i class="fa-solid fa-sign-out-alt me-2"></i>Sign Out
+            </a>
+        </div>
+    </div>
+</div>
+{% endblock %}
