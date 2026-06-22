@@ -199,11 +199,305 @@ def pending_approval():
 # STUB VIEWS (To prevent BuildErrors before implementing other milestones)
 # ==========================================
 
+# ==========================================
+# ADMIN DASHBOARD & MANAGEMENT ROUTES
+# ==========================================
+
 @app.route('/admin/dashboard')
 @login_required
 @admin_required
 def admin_dashboard():
-    return "Admin Dashboard Stub - Milestone 2"
+    total_treks = Trek.query.count()
+    total_users = User.query.filter_by(role='trekker').count()
+    total_staff = User.query.filter_by(role='staff').count()
+    total_bookings = Booking.query.count()
+    
+    # recent bookings: last 5 bookings
+    recent_bookings = Booking.query.order_by(Booking.booking_date.desc()).limit(5).all()
+    
+    return render_template('admin/dashboard.html',
+                           total_treks=total_treks,
+                           total_users=total_users,
+                           total_staff=total_staff,
+                           total_bookings=total_bookings,
+                           recent_bookings=recent_bookings)
+
+
+@app.route('/admin/treks')
+@login_required
+@admin_required
+def admin_treks():
+    q = request.args.get('q', '')
+    if q:
+        if q.isdigit():
+            treks = Trek.query.filter((Trek.name.like(f'%{q}%')) | (Trek.id == int(q))).all()
+        else:
+            treks = Trek.query.filter(Trek.name.like(f'%{q}%')).all()
+    else:
+        treks = Trek.query.all()
+        
+    approved_staff = User.query.filter_by(role='staff').join(StaffProfile).filter(StaffProfile.approval_status == 'Approved').all()
+    
+    return render_template('admin/treks.html', treks=treks, approved_staff=approved_staff, q=q)
+
+
+@app.route('/admin/treks/add', methods=['GET', 'POST'])
+@login_required
+@admin_required
+def add_trek():
+    if request.method == 'POST':
+        name = request.form.get('name')
+        location = request.form.get('location')
+        difficulty = request.form.get('difficulty')
+        duration_days = request.form.get('duration_days')
+        total_slots = request.form.get('total_slots')
+        start_date_str = request.form.get('start_date')
+        end_date_str = request.form.get('end_date')
+        price = request.form.get('price')
+        description = request.form.get('description')
+        
+        if not all([name, location, difficulty, duration_days, total_slots, price]):
+            flash('Please fill in all required fields.', 'danger')
+            return render_template('admin/add_trek.html')
+            
+        try:
+            start_date = datetime.strptime(start_date_str, '%Y-%m-%d').date() if start_date_str else None
+            end_date = datetime.strptime(end_date_str, '%Y-%m-%d').date() if end_date_str else None
+            
+            new_trek = Trek(
+                name=name,
+                location=location,
+                difficulty=difficulty,
+                duration_days=int(duration_days),
+                total_slots=int(total_slots),
+                available_slots=int(total_slots),
+                start_date=start_date,
+                end_date=end_date,
+                price=float(price),
+                description=description,
+                status='Pending'
+            )
+            db.session.add(new_trek)
+            db.session.commit()
+            flash('Trek added successfully and is pending approval.', 'success')
+            return redirect(url_for('admin_treks'))
+        except Exception as e:
+            flash(f'Error adding trek: {str(e)}', 'danger')
+            return render_template('admin/add_trek.html')
+            
+    return render_template('admin/add_trek.html')
+
+
+@app.route('/admin/treks/edit/<int:id>', methods=['GET', 'POST'])
+@login_required
+@admin_required
+def edit_trek(id):
+    trek = Trek.query.get_or_404(id)
+    if request.method == 'POST':
+        name = request.form.get('name')
+        location = request.form.get('location')
+        difficulty = request.form.get('difficulty')
+        duration_days = request.form.get('duration_days')
+        total_slots = request.form.get('total_slots')
+        start_date_str = request.form.get('start_date')
+        end_date_str = request.form.get('end_date')
+        price = request.form.get('price')
+        description = request.form.get('description')
+        
+        if not all([name, location, difficulty, duration_days, total_slots, price]):
+            flash('Please fill in all required fields.', 'danger')
+            return render_template('admin/edit_trek.html', trek=trek)
+            
+        try:
+            start_date = datetime.strptime(start_date_str, '%Y-%m-%d').date() if start_date_str else None
+            end_date = datetime.strptime(end_date_str, '%Y-%m-%d').date() if end_date_str else None
+            
+            old_total = trek.total_slots
+            new_total = int(total_slots)
+            slot_diff = new_total - old_total
+            new_available = trek.available_slots + slot_diff
+            
+            if new_available < 0:
+                flash('Cannot reduce total slots below currently booked slots.', 'danger')
+                return render_template('admin/edit_trek.html', trek=trek)
+                
+            trek.name = name
+            trek.location = location
+            trek.difficulty = difficulty
+            trek.duration_days = int(duration_days)
+            trek.total_slots = new_total
+            trek.available_slots = new_available
+            trek.start_date = start_date
+            trek.end_date = end_date
+            trek.price = float(price)
+            trek.description = description
+            
+            db.session.commit()
+            flash('Trek updated successfully.', 'success')
+            return redirect(url_for('admin_treks'))
+        except Exception as e:
+            flash(f'Error updating trek: {str(e)}', 'danger')
+            return render_template('admin/edit_trek.html', trek=trek)
+            
+    return render_template('admin/edit_trek.html', trek=trek)
+
+
+@app.route('/admin/treks/delete/<int:id>', methods=['POST'])
+@login_required
+@admin_required
+def delete_trek(id):
+    trek = Trek.query.get_or_404(id)
+    Booking.query.filter_by(trek_id=trek.id).delete()
+    db.session.delete(trek)
+    db.session.commit()
+    flash('Trek and its associated bookings deleted successfully.', 'success')
+    return redirect(url_for('admin_treks'))
+
+
+@app.route('/admin/treks/approve/<int:id>', methods=['POST'])
+@login_required
+@admin_required
+def approve_trek(id):
+    trek = Trek.query.get_or_404(id)
+    if trek.status == 'Pending':
+        trek.status = 'Approved'
+        db.session.commit()
+        flash('Trek status set to Approved.', 'success')
+    else:
+        flash('Trek is not pending approval.', 'warning')
+    return redirect(url_for('admin_treks'))
+
+
+@app.route('/admin/treks/assign_staff/<int:id>', methods=['GET', 'POST'])
+@login_required
+@admin_required
+def assign_staff(id):
+    trek = Trek.query.get_or_404(id)
+    approved_staff = User.query.filter_by(role='staff').join(StaffProfile).filter(StaffProfile.approval_status == 'Approved').all()
+    
+    if request.method == 'POST':
+        staff_id = request.form.get('staff_id')
+        if staff_id:
+            trek.assigned_staff_id = int(staff_id)
+            if trek.status in ['Approved', 'Pending']:
+                trek.status = 'Open'
+            db.session.commit()
+            flash('Staff assigned and trek set to Open.', 'success')
+        else:
+            trek.assigned_staff_id = None
+            db.session.commit()
+            flash('Staff assignment cleared.', 'success')
+        return redirect(url_for('admin_treks'))
+        
+    return render_template('admin/assign_staff.html', trek=trek, approved_staff=approved_staff)
+
+
+@app.route('/admin/users')
+@login_required
+@admin_required
+def admin_users():
+    q = request.args.get('q', '')
+    query = User.query.filter_by(role='trekker')
+    if q:
+        if q.isdigit():
+            query = query.filter((User.username.like(f'%{q}%')) | (User.full_name.like(f'%{q}%')) | (User.id == int(q)))
+        else:
+            query = query.filter((User.username.like(f'%{q}%')) | (User.full_name.like(f'%{q}%')))
+            
+    users = query.all()
+    return render_template('admin/users.html', users=users, q=q)
+
+
+@app.route('/admin/users/blacklist/<int:id>', methods=['POST'])
+@login_required
+@admin_required
+def blacklist_user(id):
+    user = User.query.get_or_404(id)
+    user.is_blacklisted = not user.is_blacklisted
+    db.session.commit()
+    status_str = "blacklisted" if user.is_blacklisted else "unblacklisted"
+    flash(f'User {user.username} {status_str} successfully.', 'success')
+    return redirect(url_for('admin_users'))
+
+
+@app.route('/admin/staff')
+@login_required
+@admin_required
+def admin_staff():
+    q = request.args.get('q', '')
+    query = User.query.filter_by(role='staff').join(StaffProfile)
+    
+    if q:
+        if q.isdigit():
+            query = query.filter((User.username.like(f'%{q}%')) | (User.full_name.like(f'%{q}%')) | (User.id == int(q)))
+        else:
+            query = query.filter((User.username.like(f'%{q}%')) | (User.full_name.like(f'%{q}%')))
+            
+    staff_members = query.all()
+    return render_template('admin/staff.html', staff_members=staff_members, q=q)
+
+
+@app.route('/admin/staff/approve/<int:id>', methods=['POST'])
+@login_required
+@admin_required
+def approve_staff(id):
+    staff_user = User.query.get_or_404(id)
+    profile = StaffProfile.query.filter_by(user_id=staff_user.id).first()
+    if profile:
+        profile.approval_status = 'Approved'
+        profile.approved_by = current_user.id
+        staff_user.is_active = True
+        db.session.commit()
+        flash(f'Staff {staff_user.username} approved successfully.', 'success')
+    else:
+        flash('Staff profile not found.', 'danger')
+    return redirect(url_for('admin_staff'))
+
+
+@app.route('/admin/staff/reject/<int:id>', methods=['POST'])
+@login_required
+@admin_required
+def reject_staff(id):
+    staff_user = User.query.get_or_404(id)
+    profile = StaffProfile.query.filter_by(user_id=staff_user.id).first()
+    if profile:
+        profile.approval_status = 'Rejected'
+        db.session.commit()
+        flash(f'Staff {staff_user.username} rejected.', 'warning')
+    else:
+        flash('Staff profile not found.', 'danger')
+    return redirect(url_for('admin_staff'))
+
+
+@app.route('/admin/staff/blacklist/<int:id>', methods=['POST'])
+@login_required
+@admin_required
+def blacklist_staff(id):
+    staff_user = User.query.get_or_404(id)
+    staff_user.is_blacklisted = not staff_user.is_blacklisted
+    db.session.commit()
+    status_str = "blacklisted" if staff_user.is_blacklisted else "unblacklisted"
+    flash(f'Staff {staff_user.username} {status_str} successfully.', 'success')
+    return redirect(url_for('admin_staff'))
+
+
+@app.route('/admin/bookings')
+@login_required
+@admin_required
+def admin_bookings():
+    trek_id = request.args.get('trek_id')
+    status = request.args.get('status')
+    
+    query = Booking.query
+    if trek_id:
+        query = query.filter_by(trek_id=int(trek_id))
+    if status:
+        query = query.filter_by(status=status)
+        
+    bookings = query.order_by(Booking.booking_date.desc()).all()
+    treks = Trek.query.all()
+    
+    return render_template('admin/bookings.html', bookings=bookings, treks=treks, selected_trek=trek_id, selected_status=status)
 
 @app.route('/staff/dashboard')
 @login_required

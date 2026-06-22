@@ -1,0 +1,67 @@
+{% extends "base.html" %}
+
+{% block title %}Assign Staff - {{ trek.name }}{% endblock %}
+
+{% block breadcrumb %}
+<nav aria-label="breadcrumb">
+  <ol class="breadcrumb">
+    <li class="breadcrumb-item"><a href="{{ url_for('index') }}">Home</a></li>
+    <li class="breadcrumb-item"><a href="{{ url_for('admin_dashboard') }}">Admin Dashboard</a></li>
+    <li class="breadcrumb-item"><a href="{{ url_for('admin_treks') }}">Manage Treks</a></li>
+    <li class="breadcrumb-item active" aria-current="page">Assign Staff</li>
+  </ol>
+</nav>
+{% endblock %}
+
+{% block content %}
+<div class="row justify-content-center">
+    <div class="col-md-6">
+        <div class="card border-0 shadow-sm">
+            <div class="card-header bg-dark text-white py-3">
+                <h4 class="mb-0 fw-bold"><i class="fa-solid fa-user-plus me-2"></i>Assign Staff to Trek</h4>
+            </div>
+            <div class="card-body bg-white p-4">
+                <div class="mb-4">
+                    <h5 class="fw-bold mb-1 text-primary">{{ trek.name }}</h5>
+                    <p class="text-muted mb-0">
+                        <i class="fa-solid fa-location-dot me-1"></i>{{ trek.location }} &bull; 
+                        <i class="fa-solid fa-clock me-1"></i>{{ trek.duration_days }} Days &bull; 
+                        Difficulty: 
+                        {% if trek.difficulty == 'Easy' %}
+                            <span class="badge bg-success">Easy</span>
+                        {% elif trek.difficulty == 'Moderate' %}
+                            <span class="badge bg-warning text-dark">Moderate</span>
+                        {% elif trek.difficulty == 'Hard' %}
+                            <span class="badge bg-danger">Hard</span>
+                        {% endif %}
+                    </p>
+                </div>
+                
+                <hr>
+
+                <form method="POST" action="{{ url_for('assign_staff', id=trek.id) }}">
+                    <div class="mb-4">
+                        <label for="staff_id" class="form-label fw-semibold">Select Staff Member</label>
+                        <select class="form-select border-primary" id="staff_id" name="staff_id">
+                            <option value="">-- Unassigned (Clear Staff) --</option>
+                            {% for staff in approved_staff %}
+                                <option value="{{ staff.id }}" {% if trek.assigned_staff_id == staff.id %}selected{% endif %}>
+                                    {{ staff.full_name or staff.username }} ({{ staff.email }} &bull; {{ staff.staff_profile.experience_years }} yrs exp)
+                                </option>
+                            {% endfor %}
+                        </select>
+                        <small class="form-text text-muted mt-2 d-block">
+                            <i class="fa-solid fa-info-circle me-1"></i>Note: Assigning a staff member will optionally update the trek status to <strong>Open</strong> if it is currently Approved or Pending.
+                        </small>
+                    </div>
+
+                    <div class="d-flex justify-content-end gap-2">
+                        <a href="{{ url_for('admin_treks') }}" class="btn btn-outline-secondary px-4">Cancel</a>
+                        <button type="submit" class="btn btn-dark px-4">Save Assignment</button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

@@ -1,0 +1,149 @@
+{% extends "base.html" %}
+
+{% block title %}Manage Trek Staff{% endblock %}
+
+{% block breadcrumb %}
+<nav aria-label="breadcrumb">
+  <ol class="breadcrumb">
+    <li class="breadcrumb-item"><a href="{{ url_for('index') }}">Home</a></li>
+    <li class="breadcrumb-item"><a href="{{ url_for('admin_dashboard') }}">Admin Dashboard</a></li>
+    <li class="breadcrumb-item active" aria-current="page">Manage Trek Staff</li>
+  </ol>
+</nav>
+{% endblock %}
+
+{% block content %}
+<div class="row align-items-center mb-4">
+    <div class="col-md-12">
+        <h2 class="fw-bold"><i class="fa-solid fa-user-shield me-2"></i>Manage Trek Staff</h2>
+        <p class="text-muted">Review staff guide profiles, approve/reject registrations, and manage status.</p>
+    </div>
+</div>
+
+<!-- Search Bar -->
+<div class="card border-0 shadow-sm mb-4">
+    <div class="card-body bg-white rounded">
+        <form method="GET" action="{{ url_for('admin_staff') }}" class="row g-3">
+            <div class="col-md-10">
+                <div class="input-group">
+                    <span class="input-group-text bg-light"><i class="fa-solid fa-magnifying-glass"></i></span>
+                    <input type="text" class="form-control" name="q" value="{{ q }}" placeholder="Search staff members by username, name or staff ID...">
+                </div>
+            </div>
+            <div class="col-md-2">
+                <button type="submit" class="btn btn-dark w-100">Search</button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<!-- Staff Table -->
+<div class="card border-0 shadow-sm">
+    <div class="card-body p-0">
+        {% if staff_members %}
+            <div class="table-responsive">
+                <table class="table table-striped table-hover mb-0 align-middle">
+                    <thead class="table-dark">
+                        <tr>
+                            <th>Staff ID</th>
+                            <th>Username</th>
+                            <th>Full Name / Contact</th>
+                            <th>Bio & Info</th>
+                            <th>Exp</th>
+                            <th>Approval Status</th>
+                            <th>Blacklisted</th>
+                            <th class="text-end">Actions</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for staff in staff_members %}
+                            <tr>
+                                <td>#{{ staff.id }}</td>
+                                <td><strong>{{ staff.username }}</strong></td>
+                                <td>
+                                    <strong>{{ staff.full_name or 'N/A' }}</strong>
+                                    <br><small class="text-muted">{{ staff.email }}</small>
+                                    <br><small class="text-muted">{{ staff.phone or 'N/A' }}</small>
+                                </td>
+                                <td>
+                                    {% if staff.staff_profile %}
+                                        <p class="mb-0 small text-truncate" style="max-width: 250px;" title="{{ staff.staff_profile.bio }}">
+                                            {{ staff.staff_profile.bio or 'No bio provided.' }}
+                                        </p>
+                                    {% else %}
+                                        <span class="text-danger small">No Profile Found</span>
+                                    {% endif %}
+                                </td>
+                                <td>
+                                    {% if staff.staff_profile %}
+                                        {{ staff.staff_profile.experience_years }} yrs
+                                    {% else %}
+                                        0 yrs
+                                    {% endif %}
+                                </td>
+                                <td>
+                                    {% if staff.staff_profile %}
+                                        {% if staff.staff_profile.approval_status == 'Pending' %}
+                                            <span class="badge bg-warning text-dark">Pending</span>
+                                        {% elif staff.staff_profile.approval_status == 'Approved' %}
+                                            <span class="badge bg-success">Approved</span>
+                                        {% elif staff.staff_profile.approval_status == 'Rejected' %}
+                                            <span class="badge bg-danger">Rejected</span>
+                                        {% endif %}
+                                    {% else %}
+                                        <span class="badge bg-secondary">N/A</span>
+                                    {% endif %}
+                                </td>
+                                <td>
+                                    {% if staff.is_blacklisted %}
+                                        <span class="badge bg-danger">Yes</span>
+                                    {% else %}
+                                        <span class="badge bg-success">No</span>
+                                    {% endif %}
+                                </td>
+                                <td class="text-end">
+                                    <div class="btn-group" role="group">
+                                        {% if staff.staff_profile %}
+                                            {% if staff.staff_profile.approval_status != 'Approved' %}
+                                                <form method="POST" action="{{ url_for('approve_staff', id=staff.id) }}" class="d-inline">
+                                                    <button type="submit" class="btn btn-sm btn-success me-1" title="Approve Staff">
+                                                        <i class="fa-solid fa-user-check"></i> Approve
+                                                    </button>
+                                                </form>
+                                            {% endif %}
+                                            {% if staff.staff_profile.approval_status != 'Rejected' %}
+                                                <form method="POST" action="{{ url_for('reject_staff', id=staff.id) }}" class="d-inline">
+                                                    <button type="submit" class="btn btn-sm btn-outline-danger me-1" title="Reject Staff">
+                                                        <i class="fa-solid fa-user-xmark"></i> Reject
+                                                    </button>
+                                                </form>
+                                            {% endif %}
+                                        {% endif %}
+                                        
+                                        <form method="POST" action="{{ url_for('blacklist_staff', id=staff.id) }}" class="d-inline">
+                                            {% if staff.is_blacklisted %}
+                                                <button type="submit" class="btn btn-sm btn-outline-success">
+                                                    Unblacklist
+                                                </button>
+                                            {% else %}
+                                                <button type="submit" class="btn btn-sm btn-danger" onsubmit="return confirm('Blacklisting this guide will block their login and dashboard access. Proceed?');">
+                                                    Blacklist
+                                                </button>
+                                            {% endif %}
+                                        </form>
+                                    </div>
+                                </td>
+                            </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        {% else %}
+            <div class="p-5 text-center text-muted">
+                <i class="fa-solid fa-user-shield fa-3x mb-3"></i>
+                <p class="lead">No staff records found.</p>
+            </div>
+        {% endif %}
+    </div>
+</div>
+{% endblock %}
