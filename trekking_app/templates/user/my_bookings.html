@@ -1,0 +1,94 @@
+{% extends "base.html" %}
+
+{% block title %}My Bookings{% endblock %}
+
+{% block breadcrumb %}
+<nav aria-label="breadcrumb">
+  <ol class="breadcrumb">
+    <li class="breadcrumb-item"><a href="{{ url_for('index') }}">Home</a></li>
+    <li class="breadcrumb-item"><a href="{{ url_for('user_dashboard') }}">Dashboard</a></li>
+    <li class="breadcrumb-item active" aria-current="page">My Bookings</li>
+  </ol>
+</nav>
+{% endblock %}
+
+{% block content %}
+<div class="row align-items-center mb-4">
+    <div class="col-md-12">
+        <h2 class="fw-bold"><i class="fa-solid fa-receipt me-2"></i>My Bookings History</h2>
+        <p class="text-muted">Track your registered expeditions, payment statuses, and cancellations.</p>
+    </div>
+</div>
+
+<div class="card border-0 shadow-sm">
+    <div class="card-header bg-dark text-white py-3">
+        <h5 class="mb-0"><i class="fa-solid fa-clock-rotate-left me-2"></i>Reservation History</h5>
+    </div>
+    <div class="card-body p-0 bg-white">
+        {% if bookings %}
+            <div class="table-responsive">
+                <table class="table table-striped table-hover mb-0 align-middle">
+                    <thead class="table-light">
+                        <tr>
+                            <th>Booking ID</th>
+                            <th>Trek Name</th>
+                            <th>Location</th>
+                            <th>Booking Date</th>
+                            <th>Start Date</th>
+                            <th>Price</th>
+                            <th>Payment Status</th>
+                            <th>Booking Status</th>
+                            <th class="text-end">Actions</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for booking in bookings %}
+                            <tr>
+                                <td>#{{ booking.id }}</td>
+                                <td><strong>{{ booking.trek_ref.name }}</strong></td>
+                                <td>{{ booking.trek_ref.location }}</td>
+                                <td>{{ booking.booking_date.strftime('%Y-%m-%d %H:%M') }}</td>
+                                <td>{{ booking.trek_ref.start_date.strftime('%Y-%m-%d') if booking.trek_ref.start_date else 'TBD' }}</td>
+                                <td>₹{{ "%.2f" | format(booking.trek_ref.price) if booking.trek_ref.price else "0.00" }}</td>
+                                <td>
+                                    {% if booking.payment_status == 'Paid' %}
+                                        <span class="badge bg-success">Paid</span>
+                                    {% else %}
+                                        <span class="badge bg-warning text-dark">Pending</span>
+                                    {% endif %}
+                                </td>
+                                <td>
+                                    {% if booking.status == 'Booked' %}
+                                        <span class="badge bg-primary">Booked</span>
+                                    {% elif booking.status == 'Cancelled' %}
+                                        <span class="badge bg-danger">Cancelled</span>
+                                    {% elif booking.status == 'Completed' %}
+                                        <span class="badge bg-secondary">Completed</span>
+                                    {% endif %}
+                                </td>
+                                <td class="text-end">
+                                    {% if booking.status == 'Booked' and booking.trek_ref.status != 'Completed' %}
+                                        <form method="POST" action="{{ url_for('cancel_booking', booking_id=booking.id) }}" class="d-inline" onsubmit="return confirm('Are you sure you want to cancel this booking? This will restore 1 available slot to the trek.');">
+                                            <button type="submit" class="btn btn-sm btn-danger">
+                                                <i class="fa-solid fa-rectangle-xmark me-1"></i>Cancel
+                                            </button>
+                                        </form>
+                                    {% else %}
+                                        <span class="text-muted small">No actions</span>
+                                    {% endif %}
+                                </td>
+                            </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        {% else %}
+            <div class="p-5 text-center text-muted">
+                <i class="fa-solid fa-receipt fa-4x mb-3 d-block"></i>
+                <p class="lead">You have not booked any treks yet.</p>
+                <a href="{{ url_for('user_browse') }}" class="btn btn-dark">Browse Treks Now</a>
+            </div>
+        {% endif %}
+    </div>
+</div>
+{% endblock %}

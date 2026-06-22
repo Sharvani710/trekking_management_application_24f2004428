@@ -594,11 +594,161 @@ def staff_participants(trek_id):
     bookings = Booking.query.filter_by(trek_id=trek_id).all()
     return render_template('staff/participants.html', trek=trek, bookings=bookings)
 
+# ==========================================
+# TREKKER/USER DASHBOARD & BOOKING ROUTES
+# ==========================================
+
 @app.route('/user/dashboard')
 @login_required
 @trekker_required
 def user_dashboard():
-    return "User Dashboard Stub - Milestone 2"
+    active_bookings = Booking.query.filter_by(user_id=current_user.id, status='Booked').all()
+    featured_treks = Trek.query.filter_by(status='Open').limit(3).all()
+    return render_template('user/dashboard.html', active_bookings=active_bookings, featured_treks=featured_treks)
+
+
+@app.route('/user/browse')
+@login_required
+@trekker_required
+def user_browse():
+    difficulty = request.args.get('difficulty', '')
+    location = request.args.get('location', '')
+    q = request.args.get('q', '')
+    
+    query = Trek.query.filter_by(status='Open')
+    
+    if difficulty:
+        query = query.filter_by(difficulty=difficulty)
+    if location:
+        query = query.filter(Trek.location.like(f'%{location}%'))
+    if q:
+        query = query.filter(Trek.name.like(f'%{q}%'))
+        
+    treks = query.all()
+    return render_template('user/browse_treks.html', treks=treks, difficulty=difficulty, location=location, q=q)
+
+
+@app.route('/user/book/<int:trek_id>', methods=['POST'])
+@login_required
+@trekker_required
+def book_trek(trek_id):
+    trek = Trek.query.get_or_404(trek_id)
+    
+    if trek.status != 'Open':
+        flash('This trek is not open for booking.', 'danger')
+        return redirect(url_for('user_browse'))
+        
+    if trek.available_slots <= 0:
+        flash('No slots available for this trek.', 'danger')
+        return redirect(url_for('user_browse'))
+        
+    existing = Booking.query.filter_by(user_id=current_user.id, trek_id=trek_id, status='Booked').first()
+    if existing:
+        flash('You have already booked this trek.', 'warning')
+        return redirect(url_for('user_my_bookings'))
+        
+    booking = Booking(
+        user_id=current_user.id,
+        trek_id=trek_id,
+        status='Booked',
+        payment_status='Pending'
+    )
+    
+    trek.available_slots -= 1
+    if trek.available_slots < 0:
+        trek.available_slots = 0
+        
+    db.session.add(booking)
+    db.session.commit()
+    
+    flash('Trek booked successfully! Your booking is pending payment.', 'success')
+    return redirect(url_for('user_my_bookings'))
+
+
+@app.route('/user/my_bookings')
+@login_required
+@trekker_required
+def user_my_bookings():
+    bookings = Booking.query.filter_by(user_id=current_user.id).order_by(Booking.booking_date.desc()).all()
+    return render_template('user/my_bookings.html', bookings=bookings)
+
+
+@app.route('/user/cancel/<int:booking_id>', methods=['POST'])
+@login_required
+@trekker_required
+def cancel_booking(booking_id):
+    booking = Booking.query.get_or_404(booking_id)
+    
+    if booking.user_id != current_user.id:
+        abort(403)
+        
+    if booking.status != 'Booked':
+        flash('Cannot cancel this booking as it is already completed or cancelled.', 'danger')
+        return redirect(url_for('user_my_bookings'))
+        
+    if booking.trek_ref.status == 'Completed':
+        flash('Cannot cancel bookings for treks that have been completed.', 'danger')
+        return redirect(url_for('user_my_bookings'))
+        
+    booking.status = 'Cancelled'
+    booking.trek_ref.available_slots += 1
+    if booking.trek_ref.available_slots > booking.trek_ref.total_slots:
+        booking.trek_ref.available_slots = booking.trek_ref.total_slots
+        
+    db.session.commit()
+    flash('Booking cancelled successfully.', 'success')
+    return redirect(url_for('user_my_bookings'))
+
+
+@app.route('/user/profile', methods=['GET', 'POST'])
+@login_required
+@trekker_required
+def user_profile():
+    if request.method == 'POST':
+        full_name = request.form.get('full_name')
+        email = request.form.get('email')
+        phone = request.form.get('phone')
+        address = request.form.get('address')
+        change_password = request.form.get('change_password')
+        
+        if not email:
+            flash('Email is required.', 'danger')
+            return render_template('user/profile.html')
+            
+        other_user = User.query.filter(User.email == email, User.id != current_user.id).first()
+        if other_user:
+            flash('This email address is already registered by another user.', 'danger')
+            return render_template('user/profile.html')
+            
+        current_user.full_name = full_name
+        current_user.email = email
+        current_user.phone = phone
+        current_user.address = address
+        
+        if change_password:
+            current_pass = request.form.get('current_password')
+            new_pass = request.form.get('new_password')
+            confirm_new_pass = request.form.get('confirm_new_password')
+            
+            if not current_pass or not new_pass or not confirm_new_pass:
+                flash('All password fields are required to update password.', 'danger')
+                return render_template('user/profile.html')
+                
+            if not check_password_hash(current_user.password_hash, current_pass):
+                flash('Current password is incorrect.', 'danger')
+                return render_template('user/profile.html')
+                
+            if new_pass != confirm_new_pass:
+                flash('New passwords do not match.', 'danger')
+                return render_template('user/profile.html')
+                
+            current_user.password_hash = generate_password_hash(new_pass)
+            
+        db.session.commit()
+        flash('Profile updated successfully.', 'success')
+        return redirect(url_for('user_profile'))
+        
+    return render_template('user/profile.html')
 
 if __name__ == '__main__':
     app.run(debug=True)
