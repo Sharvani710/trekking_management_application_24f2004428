@@ -1,0 +1,21 @@
+{% extends "base.html" %}
+
+{% block title %}Access Denied{% endblock %}
+
+{% block content %}
+<div class="row justify-content-center my-5">
+    <div class="col-md-6 text-center bg-white p-5 rounded shadow-sm border-top border-danger border-4">
+        <div class="mb-4">
+            <i class="fa-solid fa-hand fa-4x text-danger animate-pulse"></i>
+        </div>
+        <h2 class="mb-3 text-danger fw-bold">403 - Access Denied</h2>
+        <p class="lead text-muted">
+            You do not have permission to access this resource. Please make sure you are logged in with the correct role.
+        </p>
+        <hr class="my-4">
+        <a href="{{ url_for('index') }}" class="btn btn-dark px-4">
+            <i class="fa-solid fa-house me-2"></i>Go to Homepage
+        </a>
+    </div>
+</div>
+{% endblock %}
