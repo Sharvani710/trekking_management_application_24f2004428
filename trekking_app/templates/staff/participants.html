@@ -1,0 +1,87 @@
+{% extends "base.html" %}
+
+{% block title %}Participants - {{ trek.name }}{% endblock %}
+
+{% block breadcrumb %}
+<nav aria-label="breadcrumb">
+  <ol class="breadcrumb">
+    <li class="breadcrumb-item"><a href="{{ url_for('index') }}">Home</a></li>
+    <li class="breadcrumb-item"><a href="{{ url_for('staff_dashboard') }}">Staff Dashboard</a></li>
+    <li class="breadcrumb-item"><a href="{{ url_for('staff_my_treks') }}">My Treks</a></li>
+    <li class="breadcrumb-item active" aria-current="page">Participants</li>
+  </ol>
+</nav>
+{% endblock %}
+
+{% block content %}
+<div class="row align-items-center mb-4">
+    <div class="col-md-8">
+        <h2 class="fw-bold"><i class="fa-solid fa-users me-2"></i>Participants Roster</h2>
+        <h5 class="text-muted">{{ trek.name }} ({{ trek.location }})</h5>
+    </div>
+    <div class="col-md-4 text-md-end">
+        <a href="{{ url_for('staff_my_treks') }}" class="btn btn-outline-secondary">
+            <i class="fa-solid fa-arrow-left me-2"></i>Back to My Treks
+        </a>
+    </div>
+</div>
+
+<div class="card border-0 shadow-sm">
+    <div class="card-header bg-dark text-white py-3">
+        <h5 class="mb-0"><i class="fa-solid fa-address-book me-2"></i>Registered Trekkers</h5>
+    </div>
+    <div class="card-body p-0 bg-white">
+        {% if bookings %}
+            <div class="table-responsive">
+                <table class="table table-striped table-hover mb-0 align-middle">
+                    <thead class="table-light">
+                        <tr>
+                            <th>User ID</th>
+                            <th>Username</th>
+                            <th>Full Name</th>
+                            <th>Email Address</th>
+                            <th>Phone</th>
+                            <th>Booking Date</th>
+                            <th>Payment</th>
+                            <th>Status</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for booking in bookings %}
+                            <tr>
+                                <td>#{{ booking.trekker.id }}</td>
+                                <td><strong>{{ booking.trekker.username }}</strong></td>
+                                <td>{{ booking.trekker.full_name or 'N/A' }}</td>
+                                <td>{{ booking.trekker.email }}</td>
+                                <td>{{ booking.trekker.phone or 'N/A' }}</td>
+                                <td>{{ booking.booking_date.strftime('%Y-%m-%d %H:%M') }}</td>
+                                <td>
+                                    {% if booking.payment_status == 'Paid' %}
+                                        <span class="badge bg-success">Paid</span>
+                                    {% else %}
+                                        <span class="badge bg-warning text-dark">Pending</span>
+                                    {% endif %}
+                                </td>
+                                <td>
+                                    {% if booking.status == 'Booked' %}
+                                        <span class="badge bg-primary">Booked</span>
+                                    {% elif booking.status == 'Cancelled' %}
+                                        <span class="badge bg-danger">Cancelled</span>
+                                    {% elif booking.status == 'Completed' %}
+                                        <span class="badge bg-secondary">Completed</span>
+                                    {% endif %}
+                                </td>
+                            </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        {% else %}
+            <div class="p-5 text-center text-muted">
+                <i class="fa-solid fa-users-slash fa-3x mb-3"></i>
+                <p class="lead">No trekkers have booked this trek yet.</p>
+            </div>
+        {% endif %}
+    </div>
+</div>
+{% endblock %}

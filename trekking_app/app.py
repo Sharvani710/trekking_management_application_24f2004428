@@ -499,11 +499,100 @@ def admin_bookings():
     
     return render_template('admin/bookings.html', bookings=bookings, treks=treks, selected_trek=trek_id, selected_status=status)
 
+# ==========================================
+# STAFF DASHBOARD & TREK MANAGEMENT ROUTES
+# ==========================================
+
 @app.route('/staff/dashboard')
 @login_required
 @staff_required
 def staff_dashboard():
-    return "Staff Dashboard Stub - Milestone 2"
+    assigned_treks = Trek.query.filter_by(assigned_staff_id=current_user.id).all()
+    
+    trek_stats = []
+    for trek in assigned_treks:
+        booking_count = Booking.query.filter_by(trek_id=trek.id, status='Booked').count()
+        trek_stats.append({
+            'trek': trek,
+            'booking_count': booking_count
+        })
+        
+    return render_template('staff/dashboard.html', trek_stats=trek_stats)
+
+
+@app.route('/staff/my_treks')
+@login_required
+@staff_required
+def staff_my_treks():
+    assigned_treks = Trek.query.filter_by(assigned_staff_id=current_user.id).all()
+    
+    trek_data = []
+    for trek in assigned_treks:
+        booking_count = Booking.query.filter_by(trek_id=trek.id, status='Booked').count()
+        allowed_statuses = ['Open', 'Closed', 'Completed']
+        trek_data.append({
+            'trek': trek,
+            'booking_count': booking_count,
+            'allowed_statuses': allowed_statuses
+        })
+        
+    return render_template('staff/my_treks.html', trek_data=trek_data)
+
+
+@app.route('/staff/trek/update/<int:id>', methods=['POST'])
+@login_required
+@staff_required
+def staff_update_trek(id):
+    trek = Trek.query.get_or_404(id)
+    
+    if trek.assigned_staff_id != current_user.id:
+        abort(403)
+        
+    new_slots_str = request.form.get('available_slots')
+    new_status = request.form.get('status')
+    
+    if not new_slots_str or not new_status:
+        flash('All update fields are required.', 'danger')
+        return redirect(url_for('staff_my_treks'))
+        
+    try:
+        new_slots = int(new_slots_str)
+        
+        if new_slots < 0:
+            flash('Available slots cannot be negative.', 'danger')
+            return redirect(url_for('staff_my_treks'))
+        if new_slots > trek.total_slots:
+            flash(f'Available slots cannot exceed total slots ({trek.total_slots}).', 'danger')
+            return redirect(url_for('staff_my_treks'))
+            
+        if new_status not in ['Open', 'Closed', 'Completed']:
+            flash('Invalid status change requested.', 'danger')
+            return redirect(url_for('staff_my_treks'))
+            
+        trek.available_slots = new_slots
+        trek.status = new_status
+        db.session.commit()
+        
+        flash(f'Trek "{trek.name}" updated successfully.', 'success')
+    except ValueError:
+        flash('Invalid value entered for slots.', 'danger')
+    except Exception as e:
+        flash(f'Error updating trek: {str(e)}', 'danger')
+        
+    return redirect(url_for('staff_my_treks'))
+
+
+@app.route('/staff/participants/<int:trek_id>')
+@login_required
+@staff_required
+def staff_participants(trek_id):
+    trek = Trek.query.get_or_404(trek_id)
+    
+    if trek.assigned_staff_id != current_user.id:
+        abort(403)
+        
+    bookings = Booking.query.filter_by(trek_id=trek_id).all()
+    return render_template('staff/participants.html', trek=trek, bookings=bookings)
 
 @app.route('/user/dashboard')
 @login_required
