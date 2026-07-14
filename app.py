@@ -8,7 +8,7 @@ import os
 from config import Config
 from models import db, User, Trek, Booking, StaffProfile
 
-app = Flask(__name__)
+app = Flask(__name__, instance_path=os.path.join(os.path.dirname(os.path.abspath(__file__)), 'instance'))
 app.config.from_object(Config)
 
 # Initialize extensions
@@ -236,7 +236,7 @@ def admin_treks():
     else:
         treks = Trek.query.all()
         
-    approved_staff = User.query.filter_by(role='staff').join(StaffProfile).filter(StaffProfile.approval_status == 'Approved').all()
+    approved_staff = User.query.filter_by(role='staff').join(StaffProfile, User.id == StaffProfile.user_id).filter(StaffProfile.approval_status == 'Approved').all()
     
     return render_template('admin/treks.html', treks=treks, approved_staff=approved_staff, q=q)
 
@@ -373,7 +373,7 @@ def approve_trek(id):
 @admin_required
 def assign_staff(id):
     trek = Trek.query.get_or_404(id)
-    approved_staff = User.query.filter_by(role='staff').join(StaffProfile).filter(StaffProfile.approval_status == 'Approved').all()
+    approved_staff = User.query.filter_by(role='staff').join(StaffProfile, User.id == StaffProfile.user_id).filter(StaffProfile.approval_status == 'Approved').all()
     
     if request.method == 'POST':
         staff_id = request.form.get('staff_id')
@@ -425,7 +425,7 @@ def blacklist_user(id):
 @admin_required
 def admin_staff():
     q = request.args.get('q', '')
-    query = User.query.filter_by(role='staff').join(StaffProfile)
+    query = User.query.filter_by(role='staff').join(StaffProfile, User.id == StaffProfile.user_id)
     
     if q:
         if q.isdigit():

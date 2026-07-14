@@ -1,0 +1,200 @@
+openapi: 3.0.3
+info:
+  title: 🏔️ Trekking Management Application API
+  description: API specifications for managing treks, registrations, bookings, and user profiles.
+  version: 1.0.0
+paths:
+  /api/auth/login:
+    post:
+      summary: Authenticate user
+      description: Log in using username and password to establish a session.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - username
+                - password
+              properties:
+                username:
+                  type: string
+                password:
+                  type: string
+      responses:
+        '200':
+          description: Successful authentication
+        '401':
+          description: Invalid credentials
+        '403':
+          description: Account blacklisted
+
+  /api/treks:
+    get:
+      summary: Retrieve open treks
+      description: Get a list of all trekking expeditions currently open for bookings.
+      parameters:
+        - name: difficulty
+          in: query
+          description: Filter treks by difficulty (Easy, Moderate, Hard)
+          required: false
+          schema:
+            type: string
+        - name: location
+          in: query
+          description: Filter treks by location keyword
+          required: false
+          schema:
+            type: string
+      responses:
+        '200':
+          description: List of open treks
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Trek'
+    post:
+      summary: Create new trek
+      description: Create a new trek entry (Admin only).
+      security:
+        - cookieAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/TrekInput'
+      responses:
+        '201':
+          description: Trek created successfully
+        '401':
+          description: Unauthorized
+        '403':
+          description: Forbidden for non-admins
+
+  /api/bookings:
+    get:
+      summary: Retrieve booking history
+      description: Get all booking history for the authenticated trekker or all bookings (Admin).
+      security:
+        - cookieAuth: []
+      responses:
+        '200':
+          description: List of bookings
+        '401':
+          description: Unauthorized
+    post:
+      summary: Book a trek
+      description: Reserve a slot on an open trek (Trekker only).
+      security:
+        - cookieAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - trek_id
+              properties:
+                trek_id:
+                  type: integer
+      responses:
+        '201':
+          description: Trek booked successfully
+        '400':
+          description: Invalid request (no slots, not open, duplicate booking)
+        '401':
+          description: Unauthorized
+
+  /api/bookings/{booking_id}/cancel:
+    post:
+      summary: Cancel booking
+      description: Cancel a active trek booking and restore the slot (Trekker only).
+      security:
+        - cookieAuth: []
+      parameters:
+        - name: booking_id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        '200':
+          description: Booking cancelled successfully
+        '400':
+          description: Booking cannot be cancelled (completed or already cancelled)
+        '401':
+          description: Unauthorized
+        '403':
+          description: Forbidden (not the booking owner)
+
+components:
+  securitySchemes:
+    cookieAuth:
+      type: apiKey
+      in: cookie
+      name: session
+  schemas:
+    Trek:
+      type: object
+      properties:
+        id:
+          type: integer
+        name:
+          type: string
+        location:
+          type: string
+        difficulty:
+          type: string
+          enum: [Easy, Moderate, Hard]
+        duration_days:
+          type: integer
+        total_slots:
+          type: integer
+        available_slots:
+          type: integer
+        price:
+          type: number
+        status:
+          type: string
+        start_date:
+          type: string
+          format: date
+        end_date:
+          type: string
+          format: date
+    TrekInput:
+      type: object
+      required:
+        - name
+        - location
+        - difficulty
+        - duration_days
+        - total_slots
+        - price
+      properties:
+        name:
+          type: string
+        location:
+          type: string
+        difficulty:
+          type: string
+          enum: [Easy, Moderate, Hard]
+        duration_days:
+          type: integer
+        total_slots:
+          type: integer
+        price:
+          type: number
+        start_date:
+          type: string
+          format: date
+        end_date:
+          type: string
+          format: date
+        description:
+          type: string
